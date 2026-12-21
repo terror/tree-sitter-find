@@ -14,6 +14,7 @@ pub(crate) enum Expression {
   Kind(String),
   Literal(String),
   Union(Vec<Expression>),
+  Wildcard,
 }
 
 impl Expression {
@@ -39,6 +40,7 @@ impl Expression {
       Self::Union(expressions) => expressions
         .iter()
         .any(|expression| expression.matches(path)),
+      Self::Wildcard => node.is_named(),
     }
   }
 }

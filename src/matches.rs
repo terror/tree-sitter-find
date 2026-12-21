@@ -111,6 +111,8 @@ mod tests {
     );
 
     case(siblings, "identifier, identifier", &["FOO", "bar"]);
+    case(siblings, "function_item > _", &["bar", "()", "{}"]);
+    case(siblings, "_ > const_item > identifier", &["FOO"]);
 
     case(
       "fn foo() {}",

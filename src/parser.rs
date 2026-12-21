@@ -88,10 +88,14 @@ impl Parser {
   fn parse_primary_query(&mut self) -> Result<Expression> {
     match self.token() {
       Some(Token::Kind(kind)) => {
-        let kind = kind.clone();
+        let expression = if kind == "_" {
+          Expression::Wildcard
+        } else {
+          Expression::Kind(kind.clone())
+        };
 
         self.advance();
-        Ok(Expression::Kind(kind))
+        Ok(expression)
       }
       Some(Token::Literal(literal)) => {
         let literal = literal.clone();
