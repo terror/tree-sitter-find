@@ -46,6 +46,13 @@ pub type Result<T = (), E = error::Error> = std::result::Result<T, E>;
 
 /// Adds query-based node discovery to tree-sitter nodes.
 pub trait NodeExt<'tree> {
+  #[expect(missing_docs)]
+  #[track_caller]
+  fn ancestor<'query>(
+    &self,
+    query: impl Into<QueryInput<'query>>,
+  ) -> Option<Node<'tree>>;
+
   /// Finds nodes selected by `query`.
   ///
   /// The query may be source text or a precompiled [`Query`].
@@ -69,6 +76,13 @@ pub trait NodeExt<'tree> {
 }
 
 impl<'tree> NodeExt<'tree> for Node<'tree> {
+  fn ancestor<'query>(
+    &self,
+    query: impl Into<QueryInput<'query>>,
+  ) -> Option<Node<'tree>> {
+    query.into().into_query().ancestor(*self)
+  }
+
   fn find<'query>(
     &self,
     query: impl Into<QueryInput<'query>>,
