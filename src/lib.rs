@@ -8,13 +8,16 @@
 //! input node, commas for unions, and parentheses for grouping.
 
 use {
-  expression::Expression, snafu::prelude::*, token::Token, tree_sitter::Node,
+  expression::Expression,
+  snafu::prelude::*,
+  token::Token,
+  tree_sitter::{Node, TreeCursor},
 };
 
 mod error;
-mod executor;
 mod expression;
 mod lexer;
+mod matches;
 mod parser;
 mod query;
 mod query_input;
