@@ -32,7 +32,6 @@ impl Executor {
         ancestor,
         descendant,
       } => Self::descendant(node, ancestor, descendant, scope),
-      Expression::DirectChild(inner) => Self::direct_child(node, inner),
       Expression::Kind(kind) => Self::kind(node, kind, scope),
       Expression::Parent { child, parent } => {
         Self::parent(node, child, parent, scope)
@@ -73,10 +72,6 @@ impl Executor {
     }
 
     results
-  }
-
-  fn direct_child<'a>(node: &Node<'a>, inner: &Expression) -> Vec<Node<'a>> {
-    Self::direct_children(node, inner)
   }
 
   fn kind<'a>(node: &Node<'a>, kind: &str, scope: Scope) -> Vec<Node<'a>> {

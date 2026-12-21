@@ -9,7 +9,6 @@ pub(crate) enum Expression {
     ancestor: Box<Expression>,
     descendant: Box<Expression>,
   },
-  DirectChild(Box<Expression>),
   Kind(String),
   Parent {
     child: Box<Expression>,

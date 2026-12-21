@@ -62,10 +62,6 @@ impl<'a> Lexer<'a> {
             lexer.advance();
             tokens.push(Token::Less);
           }
-          '^' => {
-            lexer.advance();
-            tokens.push(Token::Caret);
-          }
           character if character.is_alphabetic() || character == '_' => {
             tokens.push(Token::Kind(lexer.lex_identifier()));
           }

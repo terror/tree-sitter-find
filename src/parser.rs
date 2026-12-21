@@ -88,7 +88,7 @@ impl Parser {
             parent: Box::new(self.parse_primary_query()?),
           };
         }
-        Some(Token::Kind(_)) | Some(Token::Caret) | Some(Token::LeftParen) => {
+        Some(Token::Kind(_)) | Some(Token::LeftParen) => {
           left = Expression::Descendant {
             ancestor: Box::new(left),
             descendant: Box::new(self.parse_primary_query()?),
@@ -103,12 +103,6 @@ impl Parser {
 
   fn parse_primary_query(&mut self) -> Result<Expression> {
     match self.token() {
-      Some(Token::Caret) => {
-        self.advance();
-        Ok(Expression::DirectChild(Box::new(
-          self.parse_primary_query()?,
-        )))
-      }
       Some(Token::Kind(kind)) => {
         let kind = kind.clone();
 
@@ -174,14 +168,6 @@ mod tests {
   }
 
   #[test]
-  fn direct_child() {
-    assert_eq!(
-      query("^string"),
-      Expression::DirectChild(Box::new(Expression::Kind("string".to_string())))
-    );
-  }
-
-  #[test]
   fn kind() {
     assert_eq!(query("string"), Expression::Kind("string".to_string()));
   }
@@ -198,9 +184,9 @@ mod tests {
   }
 
   #[test]
-  fn union_query_with_descendant_and_direct_child() {
+  fn union_query_with_descendant_and_child() {
     assert_eq!(
-      query("object > array string, ^number > boolean"),
+      query("object > array string, > number > boolean"),
       Expression::Union(vec![
         Expression::Descendant {
           ancestor: Box::new(Expression::Child {
@@ -210,9 +196,10 @@ mod tests {
           descendant: Box::new(Expression::Kind("string".to_string())),
         },
         Expression::Child {
-          parent: Box::new(Expression::DirectChild(Box::new(
-            Expression::Kind("number".to_string())
-          ))),
+          parent: Box::new(Expression::Child {
+            parent: Box::new(Expression::Current),
+            child: Box::new(Expression::Kind("number".to_string())),
+          }),
           child: Box::new(Expression::Kind("boolean".to_string())),
         },
       ])
