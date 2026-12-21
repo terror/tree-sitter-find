@@ -3,7 +3,7 @@ use {
     Error, Result, expression::Expression, lexer::Lexer, matches::Matches,
     parser::Parser,
   },
-  std::str::FromStr,
+  std::{iter::successors, str::FromStr},
   tree_sitter::Node,
 };
 
@@ -15,6 +15,21 @@ pub struct Query {
 }
 
 impl Query {
+  pub(crate) fn ancestor<'tree>(
+    &self,
+    node: Node<'tree>,
+  ) -> Option<Node<'tree>> {
+    let mut path = successors(node.parent(), Node::parent).collect::<Vec<_>>();
+
+    path.reverse();
+
+    (1..=path.len())
+      .rev()
+      .map(|end| &path[..end])
+      .find(|path| self.expression.matches(path))
+      .and_then(|path| path.last().copied())
+  }
+
   pub(crate) fn matches<'query, 'tree>(
     &'query self,
     node: Node<'tree>,

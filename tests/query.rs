@@ -14,6 +14,32 @@ fn tree(input: &str) -> Tree {
 }
 
 #[test]
+fn ancestor() {
+  #[track_caller]
+  fn case(query: &str, expected: Option<&str>) {
+    let input = "fn foo() { fn bar() {} }";
+
+    assert_eq!(
+      tree(input)
+        .root_node()
+        .find("block identifier")
+        .unwrap()
+        .ancestor(query)
+        .map(|node| &input[node.byte_range()]),
+      expected,
+    );
+  }
+
+  case("_", Some("fn bar() {}"));
+  case("block, function_item", Some("fn bar() {}"));
+  case(
+    "source_file > function_item",
+    Some("fn foo() { fn bar() {} }"),
+  );
+  case("identifier", None);
+}
+
+#[test]
 fn compiled_query_can_be_reused() {
   let query = "function_item".parse::<Query>().unwrap();
 
