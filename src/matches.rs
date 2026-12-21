@@ -117,6 +117,13 @@ mod tests {
       "source_file, function_item",
       &["fn foo() {}", "fn foo() {}"],
     );
+
+    let fragment = "macro_rules! foo { ($bar:block) => {}; }";
+
+    case(fragment, "block", &[]);
+    case(fragment, "'block'", &["block"]);
+    case(fragment, "macro_definition > ';'", &[";"]);
+    case(fragment, "';' > identifier", &[]);
   }
 
   #[test]

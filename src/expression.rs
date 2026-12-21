@@ -12,6 +12,7 @@ pub(crate) enum Expression {
     descendant: Box<Expression>,
   },
   Kind(String),
+  Literal(String),
   Union(Vec<Expression>),
 }
 
@@ -33,7 +34,8 @@ impl Expression {
         descendant.matches(path)
           && (1..path.len()).any(|end| ancestor.matches(&path[..end]))
       }
-      Self::Kind(kind) => node.kind() == kind,
+      Self::Kind(kind) => node.is_named() && node.kind() == kind,
+      Self::Literal(literal) => !node.is_named() && node.kind() == literal,
       Self::Union(expressions) => expressions
         .iter()
         .any(|expression| expression.matches(path)),

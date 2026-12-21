@@ -4,5 +4,6 @@ pub(crate) enum Token {
   Greater,
   Kind(String),
   LeftParen,
+  Literal(String),
   RightParen,
 }
