@@ -1,6 +1,6 @@
 use {
   crate::{
-    Error, Result, executor::Executor, expression::Expression, lexer::Lexer,
+    Error, Result, expression::Expression, lexer::Lexer, matches::Matches,
     parser::Parser,
   },
   std::str::FromStr,
@@ -16,7 +16,7 @@ pub struct Query {
 
 impl Query {
   pub(crate) fn execute<'tree>(&self, node: &Node<'tree>) -> Vec<Node<'tree>> {
-    Executor::execute(node, &self.expression)
+    Matches::new(*node, &self.expression).collect()
   }
 
   /// Parses query source into a reusable query.
