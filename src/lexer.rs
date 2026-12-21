@@ -58,6 +58,10 @@ impl<'a> Lexer<'a> {
             lexer.advance();
             tokens.push(Token::Greater);
           }
+          '"' | '\'' => {
+            lexer.advance();
+            tokens.push(Token::Literal(lexer.lex_literal(character)?));
+          }
           character if character.is_alphabetic() || character == '_' => {
             tokens.push(Token::Kind(lexer.lex_identifier()));
           }
@@ -89,6 +93,20 @@ impl<'a> Lexer<'a> {
     result
   }
 
+  fn lex_literal(&mut self, quote: char) -> Result<String> {
+    let mut result = String::new();
+
+    while let Some(character) = self.advance() {
+      if character == quote {
+        return Ok(result);
+      }
+
+      result.push(character);
+    }
+
+    Err(Error::UnexpectedEnd)
+  }
+
   fn skip_whitespace(&mut self) {
     while let Some(character) = self.character() {
       if character.is_whitespace() {
@@ -116,6 +134,28 @@ mod tests {
         Token::RightParen,
       ]
     );
+  }
+
+  #[test]
+  fn literal() {
+    #[track_caller]
+    fn case(input: &str, expected: &str) {
+      assert_eq!(
+        Lexer::lex(input).unwrap(),
+        [Token::Literal(expected.to_string())],
+      );
+    }
+
+    case("'foo'", "foo");
+    case("\"foo\"", "foo");
+    case("'\"'", "\"");
+    case("\"'\"", "'");
+    case("' > '", " > ");
+  }
+
+  #[test]
+  fn unterminated_literal() {
+    assert_matches!(Lexer::lex("'foo\""), Err(Error::UnexpectedEnd));
   }
 
   #[test]

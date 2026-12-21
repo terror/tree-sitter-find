@@ -72,7 +72,7 @@ impl Parser {
             child: Box::new(self.parse_primary_query()?),
           };
         }
-        Some(Token::Kind(_)) | Some(Token::LeftParen) => {
+        Some(Token::Kind(_) | Token::LeftParen | Token::Literal(_)) => {
           left = Expression::Descendant {
             ancestor: Box::new(left),
             descendant: Box::new(self.parse_primary_query()?),
@@ -92,6 +92,12 @@ impl Parser {
 
         self.advance();
         Ok(Expression::Kind(kind))
+      }
+      Some(Token::Literal(literal)) => {
+        let literal = literal.clone();
+
+        self.advance();
+        Ok(Expression::Literal(literal))
       }
       Some(Token::LeftParen) => {
         self.advance();
@@ -143,6 +149,17 @@ mod tests {
   #[test]
   fn kind() {
     assert_eq!(query("string"), Expression::Kind("string".to_string()));
+  }
+
+  #[test]
+  fn literal() {
+    assert_eq!(
+      query("object '{'"),
+      Expression::Descendant {
+        ancestor: Box::new(Expression::Kind("object".to_string())),
+        descendant: Box::new(Expression::Literal("{".to_string())),
+      }
+    );
   }
 
   #[test]
