@@ -42,17 +42,9 @@ impl<'a> Lexer<'a> {
 
       if let Some(character) = lexer.character() {
         match character {
-          '[' => {
-            lexer.advance();
-            tokens.push(Token::LeftBracket);
-          }
           '(' => {
             lexer.advance();
             tokens.push(Token::LeftParen);
-          }
-          ']' => {
-            lexer.advance();
-            tokens.push(Token::RightBracket);
           }
           ')' => {
             lexer.advance();
@@ -73,13 +65,6 @@ impl<'a> Lexer<'a> {
           '^' => {
             lexer.advance();
             tokens.push(Token::Caret);
-          }
-          '@' => {
-            lexer.advance();
-            tokens.push(Token::At);
-          }
-          character if character.is_ascii_digit() => {
-            tokens.push(Token::Number(lexer.lex_number()?));
           }
           character if character.is_alphabetic() || character == '_' => {
             tokens.push(Token::Kind(lexer.lex_identifier()));
@@ -112,21 +97,6 @@ impl<'a> Lexer<'a> {
     result
   }
 
-  fn lex_number(&mut self) -> Result<usize> {
-    let mut result = String::new();
-
-    while let Some(character) = self.character() {
-      if character.is_ascii_digit() {
-        result.push(character);
-        self.advance();
-      } else {
-        break;
-      }
-    }
-
-    result.parse().context(error::ParseNumberSnafu)
-  }
-
   fn skip_whitespace(&mut self) {
     while let Some(character) = self.character() {
       if character.is_whitespace() {
@@ -145,13 +115,10 @@ mod tests {
   #[test]
   fn basic_tokens() {
     assert_eq!(
-      Lexer::lex("(recipe[0] > identifier)").unwrap(),
+      Lexer::lex("(recipe > identifier)").unwrap(),
       vec![
         Token::LeftParen,
         Token::Kind("recipe".to_string()),
-        Token::LeftBracket,
-        Token::Number(0),
-        Token::RightBracket,
         Token::Greater,
         Token::Kind("identifier".to_string()),
         Token::RightParen,
@@ -168,14 +135,6 @@ mod tests {
         Token::Less,
         Token::Kind("recipe".to_string()),
       ]
-    );
-  }
-
-  #[test]
-  fn invalid_index() {
-    assert_matches!(
-      Lexer::lex("recipe[18446744073709551616]").unwrap_err(),
-      crate::Error::ParseNumber { .. }
     );
   }
 
