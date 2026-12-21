@@ -54,17 +54,32 @@ pub trait NodeExt<'tree> {
   ///
   /// Returns an error when query source cannot be parsed. Executing a
   /// precompiled query does not fail.
+  #[track_caller]
   fn find<'query>(
     &self,
     query: impl Into<QueryInput<'query>>,
-  ) -> Result<Vec<Node<'tree>>>;
+  ) -> Option<Node<'tree>>;
+
+  #[expect(missing_docs)]
+  #[track_caller]
+  fn find_all<'query>(
+    &self,
+    query: impl Into<QueryInput<'query>>,
+  ) -> Vec<Node<'tree>>;
 }
 
 impl<'tree> NodeExt<'tree> for Node<'tree> {
   fn find<'query>(
     &self,
     query: impl Into<QueryInput<'query>>,
-  ) -> Result<Vec<Node<'tree>>> {
-    query.into().execute(self)
+  ) -> Option<Node<'tree>> {
+    query.into().into_query().matches(*self).next()
+  }
+
+  fn find_all<'query>(
+    &self,
+    query: impl Into<QueryInput<'query>>,
+  ) -> Vec<Node<'tree>> {
+    query.into().into_query().matches(*self).collect()
   }
 }
