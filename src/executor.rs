@@ -7,7 +7,6 @@ enum Scope {
   Descendants,
   DirectChildren,
   Inclusive,
-  NodeOnly,
 }
 
 impl Executor {
@@ -33,9 +32,6 @@ impl Executor {
         descendant,
       } => Self::descendant(node, ancestor, descendant, scope),
       Expression::Kind(kind) => Self::kind(node, kind, scope),
-      Expression::Parent { child, parent } => {
-        Self::parent(node, child, parent, scope)
-      }
       Expression::Union(selectors) => Self::union(node, selectors, scope),
     }
   }
@@ -77,9 +73,7 @@ impl Executor {
   fn kind<'a>(node: &Node<'a>, kind: &str, scope: Scope) -> Vec<Node<'a>> {
     let mut results = Vec::new();
 
-    if matches!(scope, Scope::Inclusive | Scope::NodeOnly)
-      && node.kind() == kind
-    {
+    if matches!(scope, Scope::Inclusive) && node.kind() == kind {
       results.push(*node);
     }
 
@@ -100,31 +94,9 @@ impl Executor {
           }
         }
       }
-      Scope::NodeOnly => {}
     }
 
     results
-  }
-
-  fn parent<'a>(
-    node: &Node<'a>,
-    child: &Expression,
-    parent: &Expression,
-    scope: Scope,
-  ) -> Vec<Node<'a>> {
-    let mut results = Vec::new();
-
-    let child_matches = Self::execute_in(node, child, scope);
-
-    for child_node in child_matches {
-      if let Some(parent_node) = child_node.parent()
-        && Self::matches_node(&parent_node, parent)
-      {
-        results.push(parent_node);
-      }
-    }
-
-    Self::deduplicate_and_sort(results)
   }
 
   fn union<'a>(
@@ -139,12 +111,6 @@ impl Executor {
     }
 
     results
-  }
-
-  fn deduplicate_and_sort<'a>(mut nodes: Vec<Node<'a>>) -> Vec<Node<'a>> {
-    nodes.sort_by_key(|n| (n.start_byte(), n.end_byte()));
-    nodes.dedup_by_key(|n| (n.start_byte(), n.end_byte()));
-    nodes
   }
 
   fn direct_children<'a>(
@@ -169,7 +135,6 @@ impl Executor {
       Scope::Descendants => Self::is_descendant(root, node),
       Scope::DirectChildren => node.parent() == Some(*root),
       Scope::Inclusive => true,
-      Scope::NodeOnly => node == root,
     }
   }
 
@@ -185,10 +150,6 @@ impl Executor {
     }
 
     false
-  }
-
-  fn matches_node(node: &Node, selector: &Expression) -> bool {
-    Self::execute_in(node, selector, Scope::NodeOnly).contains(node)
   }
 
   fn traverse_children<'a, F>(node: &Node<'a>, callback: &mut F)
@@ -285,61 +246,6 @@ mod tests {
   }
 
   #[test]
-  fn query_descendant_does_not_escape_ancestor() {
-    let tree = tree("fn main() {}");
-    let nodes = Executor::execute(
-      &tree.root_node(),
-      &parse("function_item (< source_file)"),
-    );
-
-    assert!(nodes.is_empty());
-  }
-
-  #[test]
-  fn query_parent() {
-    let program = indoc! {"
-      fn main() {
-        let x = 5;
-        let y = 10;
-        println!(\"{}\", x + y);
-      }
-    "};
-
-    let tree = tree(program);
-
-    let nodes = Executor::execute(
-      &tree.root_node(),
-      &parse("identifier < let_declaration"),
-    );
-
-    assert_eq!(nodes.len(), 2);
-
-    assert_eq!(
-      nodes[0].utf8_text(program.as_bytes()).unwrap(),
-      "let x = 5;"
-    );
-
-    assert_eq!(
-      nodes[1].utf8_text(program.as_bytes()).unwrap(),
-      "let y = 10;"
-    );
-  }
-
-  #[test]
-  fn query_parent_matches_any_group_branch() {
-    let program = "fn main() {}";
-    let tree = tree(program);
-
-    let nodes = Executor::execute(
-      &tree.root_node(),
-      &parse("identifier < (identifier, function_item)"),
-    );
-
-    assert_eq!(nodes.len(), 1);
-    assert_eq!(nodes[0].kind(), "function_item");
-  }
-
-  #[test]
   fn query_child_with_implicit_current() {
     let program = indoc! {"
       fn main() {
@@ -364,28 +270,6 @@ mod tests {
       nodes[0].utf8_text(program.as_bytes()).unwrap(),
       "let x = 5;"
     );
-  }
-
-  #[test]
-  fn query_parent_with_implicit_current() {
-    let program = indoc! {"
-      fn main() {
-        let x = 5;
-      }
-    "};
-
-    let tree = tree(program);
-
-    let let_nodes =
-      Executor::execute(&tree.root_node(), &parse("let_declaration"));
-
-    assert_eq!(let_nodes.len(), 1);
-
-    let nodes =
-      Executor::execute(let_nodes.first().unwrap(), &parse("< block"));
-
-    assert_eq!(nodes.len(), 1);
-    assert_eq!(nodes[0].kind(), "block");
   }
 
   #[test]
