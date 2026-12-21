@@ -8,7 +8,7 @@ enum QueryInputKind<'query> {
 
 #[derive(Clone, Copy, Debug)]
 #[must_use]
-/// Query input accepted by [`NodeExt::find`].
+/// Query input accepted by the methods on [`NodeExt`].
 ///
 /// Values are created automatically from query source or a compiled
 /// [`Query`].

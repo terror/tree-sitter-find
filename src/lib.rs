@@ -2,10 +2,49 @@
 
 //! A compact query language for finding nodes in tree-sitter syntax trees.
 //!
-//! Queries can select nodes by kind (`identifier`), child position (`@0`), or
-//! zero-based result index (`identifier[0]`). Use whitespace for descendants,
-//! `>` for direct children, `<` for parents, `^` for direct children of the
-//! input node, commas for unions, and parentheses for grouping.
+//! [`NodeExt`] adds query methods to [`Node`]:
+//!
+//! ```
+//! use {tree_sitter::Parser, tree_sitter_find::NodeExt};
+//!
+//! let mut parser = Parser::new();
+//!
+//! parser.set_language(&tree_sitter_rust::LANGUAGE.into()).unwrap();
+//!
+//! let source = "fn foo() {} fn bar() {}";
+//!
+//! let tree = parser.parse(source, None).unwrap();
+//!
+//! let root = tree.root_node();
+//!
+//! let name = root.find("function_item > identifier").unwrap();
+//!
+//! assert_eq!(&source[name.byte_range()], "foo");
+//!
+//! assert_eq!(root.find_all("function_item").len(), 2);
+//!
+//! assert_eq!(name.ancestor("function_item"), root.child(0));
+//! ```
+//!
+//! # Syntax
+//!
+//! | Query    | Matches                                          |
+//! |----------|--------------------------------------------------|
+//! | `a`      | named nodes of kind `a`                          |
+//! | `'a'`    | anonymous nodes of kind `a`, also written `"a"`  |
+//! | `_`      | any named node                                   |
+//! | `a b`    | `b` with an ancestor `a`                         |
+//! | `a > b`  | `b` whose parent is `a`                          |
+//! | `> a`    | `a` whose parent is the input node               |
+//! | `a, b`   | `a` or `b`                                       |
+//! | `(a, b)` | the same as `a, b`, for use in a larger query    |
+//!
+//! A query is tested against the input node and each of its descendants.
+//! Matching nodes are returned once each, in document order. Ancestors of the
+//! input node are not considered.
+//!
+//! A group is matched separately from the query around it, so in `a (b > c)`
+//! only `c` has to be inside `a`.
 
 use {
   expression::Expression,
@@ -46,28 +85,39 @@ pub type Result<T = (), E = error::Error> = std::result::Result<T, E>;
 
 /// Adds query-based node discovery to tree-sitter nodes.
 pub trait NodeExt<'tree> {
-  #[expect(missing_docs)]
+  /// Returns the nearest ancestor of this node that matches `query`.
+  ///
+  /// The node itself is not considered. A leading `>` in `query` refers to
+  /// children of the root of the tree.
+  ///
+  /// # Panics
+  ///
+  /// Panics if `query` is source text that cannot be parsed.
   #[track_caller]
   fn ancestor<'query>(
     &self,
     query: impl Into<QueryInput<'query>>,
   ) -> Option<Node<'tree>>;
 
-  /// Finds nodes selected by `query`.
+  /// Returns the first node that matches `query`, in document order.
   ///
-  /// The query may be source text or a precompiled [`Query`].
+  /// The query may be source text or a precompiled [`Query`]. Use
+  /// [`Query::parse`] to handle errors in query source.
   ///
-  /// # Errors
+  /// # Panics
   ///
-  /// Returns an error when query source cannot be parsed. Executing a
-  /// precompiled query does not fail.
+  /// Panics if `query` is source text that cannot be parsed.
   #[track_caller]
   fn find<'query>(
     &self,
     query: impl Into<QueryInput<'query>>,
   ) -> Option<Node<'tree>>;
 
-  #[expect(missing_docs)]
+  /// Returns every node that matches `query`, in document order.
+  ///
+  /// # Panics
+  ///
+  /// Panics if `query` is source text that cannot be parsed.
   #[track_caller]
   fn find_all<'query>(
     &self,
