@@ -58,10 +58,6 @@ impl<'a> Lexer<'a> {
             lexer.advance();
             tokens.push(Token::Greater);
           }
-          '<' => {
-            lexer.advance();
-            tokens.push(Token::Less);
-          }
           character if character.is_alphabetic() || character == '_' => {
             tokens.push(Token::Kind(lexer.lex_identifier()));
           }
@@ -118,18 +114,6 @@ mod tests {
         Token::Greater,
         Token::Kind("identifier".to_string()),
         Token::RightParen,
-      ]
-    );
-  }
-
-  #[test]
-  fn parent_token() {
-    assert_eq!(
-      Lexer::lex("identifier < recipe").unwrap(),
-      vec![
-        Token::Kind("identifier".to_string()),
-        Token::Less,
-        Token::Kind("recipe".to_string()),
       ]
     );
   }

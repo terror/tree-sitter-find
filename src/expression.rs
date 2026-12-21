@@ -10,9 +10,5 @@ pub(crate) enum Expression {
     descendant: Box<Expression>,
   },
   Kind(String),
-  Parent {
-    child: Box<Expression>,
-    parent: Box<Expression>,
-  },
   Union(Vec<Expression>),
 }

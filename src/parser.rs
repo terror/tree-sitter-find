@@ -59,14 +59,6 @@ impl Parser {
           child: Box::new(self.parse_primary_query()?),
         }
       }
-      Some(Token::Less) => {
-        self.advance();
-
-        Expression::Parent {
-          child: Box::new(Expression::Current),
-          parent: Box::new(self.parse_primary_query()?),
-        }
-      }
       _ => self.parse_primary_query()?,
     };
 
@@ -78,14 +70,6 @@ impl Parser {
           left = Expression::Child {
             parent: Box::new(left),
             child: Box::new(self.parse_primary_query()?),
-          };
-        }
-        Some(Token::Less) => {
-          self.advance();
-
-          left = Expression::Parent {
-            child: Box::new(left),
-            parent: Box::new(self.parse_primary_query()?),
           };
         }
         Some(Token::Kind(_)) | Some(Token::LeftParen) => {
@@ -139,17 +123,6 @@ mod tests {
     assert_eq!(
       query("object > string"),
       Expression::Child {
-        child: Box::new(Expression::Kind("string".to_string())),
-        parent: Box::new(Expression::Kind("object".to_string()))
-      }
-    );
-  }
-
-  #[test]
-  fn parent() {
-    assert_eq!(
-      query("string < object"),
-      Expression::Parent {
         child: Box::new(Expression::Kind("string".to_string())),
         parent: Box::new(Expression::Kind("object".to_string()))
       }
@@ -213,17 +186,6 @@ mod tests {
       Expression::Child {
         parent: Box::new(Expression::Current),
         child: Box::new(Expression::Kind("string".to_string()))
-      }
-    );
-  }
-
-  #[test]
-  fn parent_with_implicit_current() {
-    assert_eq!(
-      query("< object"),
-      Expression::Parent {
-        child: Box::new(Expression::Current),
-        parent: Box::new(Expression::Kind("object".to_string()))
       }
     );
   }
