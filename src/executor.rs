@@ -115,11 +115,11 @@ impl Executor {
         });
       }
       Scope::DirectChildren => {
-        for position in 0..Self::child_count(node) {
-          if let Some(child) = node.child(position) {
-            if child.kind() == kind {
-              results.push(child);
-            }
+        for position in 0..node.child_count() {
+          if let Some(child) = node.child(position)
+            && child.kind() == kind
+          {
+            results.push(child);
           }
         }
       }
@@ -152,10 +152,10 @@ impl Executor {
     let child_matches = Self::execute_in(node, child, scope);
 
     for child_node in child_matches {
-      if let Some(parent_node) = child_node.parent() {
-        if Self::matches_node(&parent_node, parent) {
-          results.push(parent_node);
-        }
+      if let Some(parent_node) = child_node.parent()
+        && Self::matches_node(&parent_node, parent)
+      {
+        results.push(parent_node);
       }
     }
 
@@ -180,10 +180,6 @@ impl Executor {
     nodes.sort_by_key(|n| (n.start_byte(), n.end_byte()));
     nodes.dedup_by_key(|n| (n.start_byte(), n.end_byte()));
     nodes
-  }
-
-  fn child_count(node: &Node) -> u32 {
-    node.child_count().try_into().unwrap_or(u32::MAX)
   }
 
   fn direct_children<'a>(
@@ -234,7 +230,7 @@ impl Executor {
   where
     F: FnMut(Node<'a>),
   {
-    for i in 0..Self::child_count(node) {
+    for i in 0..node.child_count() {
       if let Some(child) = node.child(i) {
         callback(child);
         Self::traverse_children(&child, callback);
