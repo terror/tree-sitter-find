@@ -15,30 +15,53 @@ fn tree(input: &str) -> Tree {
 
 #[test]
 fn compiled_query_can_be_reused() {
-  let query: Query = "function_item".parse().unwrap();
+  let query = "function_item".parse::<Query>().unwrap();
 
-  for input in ["fn first() {}", "fn second() {}"] {
+  for input in ["fn foo() {}", "fn bar() {}"] {
     let tree = tree(input);
-    let nodes = tree.root_node().find(&query).unwrap();
 
-    assert_eq!(nodes.len(), 1);
-    assert_eq!(nodes[0].utf8_text(input.as_bytes()).unwrap(), input);
+    let node = tree.root_node().find(&query).unwrap();
+
+    assert_eq!(&input[node.byte_range()], input);
   }
 }
 
 #[test]
-fn node_extension_accepts_query_source() {
-  let input = "fn first() {} fn second() {}";
-  let tree = tree(input);
+fn find() {
+  #[track_caller]
+  fn case(query: &str, expected: Option<&str>) {
+    let input = "fn foo() {} fn bar() {}";
 
-  let nodes = tree
-    .root_node()
-    .find("source_file > function_item")
-    .unwrap();
+    assert_eq!(
+      tree(input)
+        .root_node()
+        .find(query)
+        .map(|node| &input[node.byte_range()]),
+      expected,
+    );
+  }
 
-  assert_eq!(nodes.len(), 2);
+  case("identifier", Some("foo"));
+  case("struct_item", None);
+}
+
+#[test]
+fn find_all() {
+  let input = "fn foo() {} fn bar() {}";
+
   assert_eq!(
-    nodes[1].utf8_text(input.as_bytes()).unwrap(),
-    "fn second() {}"
+    tree(input)
+      .root_node()
+      .find_all("identifier")
+      .into_iter()
+      .map(|node| &input[node.byte_range()])
+      .collect::<Vec<&str>>(),
+    ["foo", "bar"],
   );
+}
+
+#[test]
+#[should_panic(expected = "invalid query `foo >`: unexpected end of input")]
+fn invalid_query_source() {
+  tree("").root_node().find("foo >");
 }

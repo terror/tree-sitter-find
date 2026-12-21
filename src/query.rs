@@ -15,8 +15,11 @@ pub struct Query {
 }
 
 impl Query {
-  pub(crate) fn execute<'tree>(&self, node: &Node<'tree>) -> Vec<Node<'tree>> {
-    Matches::new(*node, &self.expression).collect()
+  pub(crate) fn matches<'query, 'tree>(
+    &'query self,
+    node: Node<'tree>,
+  ) -> Matches<'query, 'tree> {
+    Matches::new(node, &self.expression)
   }
 
   /// Parses query source into a reusable query.

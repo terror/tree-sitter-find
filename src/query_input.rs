@@ -1,4 +1,4 @@
-use {crate::*, tree_sitter::Node};
+use {crate::*, std::borrow::Cow};
 
 #[derive(Clone, Copy, Debug)]
 enum QueryInputKind<'query> {
@@ -16,16 +16,15 @@ pub struct QueryInput<'query> {
   kind: QueryInputKind<'query>,
 }
 
-impl QueryInput<'_> {
-  pub(crate) fn execute<'tree>(
-    self,
-    node: &Node<'tree>,
-  ) -> Result<Vec<Node<'tree>>> {
+impl<'query> QueryInput<'query> {
+  #[track_caller]
+  pub(crate) fn into_query(self) -> Cow<'query, Query> {
     match self.kind {
-      QueryInputKind::Compiled(query) => Ok(query.execute(node)),
-      QueryInputKind::Source(source) => {
-        Query::parse(source).map(|query| query.execute(node))
-      }
+      QueryInputKind::Compiled(query) => Cow::Borrowed(query),
+      QueryInputKind::Source(source) => match Query::parse(source) {
+        Ok(query) => Cow::Owned(query),
+        Err(error) => panic!("invalid query `{source}`: {error}"),
+      },
     }
   }
 }
