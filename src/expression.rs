@@ -10,15 +10,10 @@ pub(crate) enum Expression {
     descendant: Box<Expression>,
   },
   DirectChild(Box<Expression>),
-  Index {
-    index: usize,
-    query: Box<Expression>,
-  },
   Kind(String),
   Parent {
     child: Box<Expression>,
     parent: Box<Expression>,
   },
-  Position(usize),
   Union(Vec<Expression>),
 }

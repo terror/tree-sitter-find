@@ -56,7 +56,7 @@ impl Parser {
 
         Expression::Child {
           parent: Box::new(Expression::Current),
-          child: Box::new(self.parse_postfix_query()?),
+          child: Box::new(self.parse_primary_query()?),
         }
       }
       Some(Token::Less) => {
@@ -64,10 +64,10 @@ impl Parser {
 
         Expression::Parent {
           child: Box::new(Expression::Current),
-          parent: Box::new(self.parse_postfix_query()?),
+          parent: Box::new(self.parse_primary_query()?),
         }
       }
-      _ => self.parse_postfix_query()?,
+      _ => self.parse_primary_query()?,
     };
 
     loop {
@@ -77,7 +77,7 @@ impl Parser {
 
           left = Expression::Child {
             parent: Box::new(left),
-            child: Box::new(self.parse_postfix_query()?),
+            child: Box::new(self.parse_primary_query()?),
           };
         }
         Some(Token::Less) => {
@@ -85,16 +85,13 @@ impl Parser {
 
           left = Expression::Parent {
             child: Box::new(left),
-            parent: Box::new(self.parse_postfix_query()?),
+            parent: Box::new(self.parse_primary_query()?),
           };
         }
-        Some(Token::Kind(_))
-        | Some(Token::Caret)
-        | Some(Token::At)
-        | Some(Token::LeftParen) => {
+        Some(Token::Kind(_)) | Some(Token::Caret) | Some(Token::LeftParen) => {
           left = Expression::Descendant {
             ancestor: Box::new(left),
-            descendant: Box::new(self.parse_postfix_query()?),
+            descendant: Box::new(self.parse_primary_query()?),
           };
         }
         _ => break,
@@ -104,49 +101,13 @@ impl Parser {
     Ok(left)
   }
 
-  fn parse_postfix_query(&mut self) -> Result<Expression> {
-    let mut query = self.parse_primary_query()?;
-
-    while let Some(Token::LeftBracket) = self.token() {
-      self.advance();
-
-      let index = match self.advance() {
-        Some(Token::Number(index)) => index,
-        Some(_) => return Err(Error::InvalidIndex),
-        None => return Err(Error::UnexpectedEnd),
-      };
-
-      match self.advance() {
-        Some(Token::RightBracket) => {}
-        Some(_) => return Err(Error::UnexpectedToken),
-        None => return Err(Error::UnexpectedEnd),
-      }
-
-      query = Expression::Index {
-        index,
-        query: Box::new(query),
-      };
-    }
-
-    Ok(query)
-  }
-
   fn parse_primary_query(&mut self) -> Result<Expression> {
     match self.token() {
       Some(Token::Caret) => {
         self.advance();
         Ok(Expression::DirectChild(Box::new(
-          self.parse_postfix_query()?,
+          self.parse_primary_query()?,
         )))
-      }
-      Some(Token::At) => {
-        self.advance();
-
-        match self.advance() {
-          Some(Token::Number(position)) => Ok(Expression::Position(position)),
-          Some(_) => Err(Error::UnexpectedToken),
-          None => Err(Error::UnexpectedEnd),
-        }
       }
       Some(Token::Kind(kind)) => {
         let kind = kind.clone();
@@ -221,52 +182,8 @@ mod tests {
   }
 
   #[test]
-  fn index() {
-    assert_eq!(
-      query("string[2]"),
-      Expression::Index {
-        index: 2,
-        query: Box::new(Expression::Kind("string".to_string())),
-      }
-    );
-  }
-
-  #[test]
-  fn index_grouped_query() {
-    assert_eq!(
-      query("(string, number)[1]"),
-      Expression::Index {
-        index: 1,
-        query: Box::new(Expression::Union(vec![
-          Expression::Kind("string".to_string()),
-          Expression::Kind("number".to_string()),
-        ])),
-      }
-    );
-  }
-
-  #[test]
-  fn index_hierarchical_query() {
-    assert_eq!(
-      query("(object > string)[0]"),
-      Expression::Index {
-        index: 0,
-        query: Box::new(Expression::Child {
-          child: Box::new(Expression::Kind("string".to_string())),
-          parent: Box::new(Expression::Kind("object".to_string())),
-        }),
-      }
-    );
-  }
-
-  #[test]
   fn kind() {
     assert_eq!(query("string"), Expression::Kind("string".to_string()));
-  }
-
-  #[test]
-  fn position() {
-    assert_eq!(query("@1"), Expression::Position(1));
   }
 
   #[test]
@@ -283,20 +200,14 @@ mod tests {
   #[test]
   fn union_query_with_descendant_and_direct_child() {
     assert_eq!(
-      query("object > array[0] string @ 2, ^number > boolean"),
+      query("object > array string, ^number > boolean"),
       Expression::Union(vec![
         Expression::Descendant {
-          ancestor: Box::new(Expression::Descendant {
-            ancestor: Box::new(Expression::Child {
-              parent: Box::new(Expression::Kind("object".to_string())),
-              child: Box::new(Expression::Index {
-                index: 0,
-                query: Box::new(Expression::Kind("array".to_string())),
-              }),
-            }),
-            descendant: Box::new(Expression::Kind("string".to_string())),
+          ancestor: Box::new(Expression::Child {
+            parent: Box::new(Expression::Kind("object".to_string())),
+            child: Box::new(Expression::Kind("array".to_string())),
           }),
-          descendant: Box::new(Expression::Position(2)),
+          descendant: Box::new(Expression::Kind("string".to_string())),
         },
         Expression::Child {
           parent: Box::new(Expression::DirectChild(Box::new(
@@ -331,30 +242,6 @@ mod tests {
   }
 
   #[test]
-  fn at_without_number() {
-    assert_matches!(
-      Parser::parse(Lexer::lex("@").unwrap()),
-      Err(Error::UnexpectedEnd)
-    );
-  }
-
-  #[test]
-  fn at_with_invalid_token() {
-    assert_matches!(
-      Parser::parse(Lexer::lex("@ string").unwrap()),
-      Err(Error::UnexpectedToken)
-    );
-  }
-
-  #[test]
-  fn missing_closing_bracket() {
-    assert_matches!(
-      Parser::parse(Lexer::lex("string[1").unwrap()),
-      Err(Error::UnexpectedEnd)
-    );
-  }
-
-  #[test]
   fn missing_closing_parenthesis() {
     assert_matches!(
       Parser::parse(Lexer::lex("(string").unwrap()),
@@ -363,33 +250,9 @@ mod tests {
   }
 
   #[test]
-  fn missing_index() {
-    assert_matches!(
-      Parser::parse(Lexer::lex("string[").unwrap()),
-      Err(Error::UnexpectedEnd)
-    );
-  }
-
-  #[test]
-  fn invalid_index_with_bracket() {
-    assert_matches!(
-      Parser::parse(Lexer::lex("string[]").unwrap()),
-      Err(Error::InvalidIndex)
-    );
-  }
-
-  #[test]
-  fn invalid_index_with_string() {
-    assert_matches!(
-      Parser::parse(Lexer::lex("string[abc]").unwrap()),
-      Err(Error::InvalidIndex)
-    );
-  }
-
-  #[test]
   fn unexpected_token_start() {
     assert_matches!(
-      Parser::parse(Lexer::lex("[").unwrap()),
+      Parser::parse(Lexer::lex(")").unwrap()),
       Err(Error::UnexpectedToken)
     );
   }
@@ -406,14 +269,6 @@ mod tests {
   fn unexpected_trailing_parenthesis() {
     assert_matches!(
       Parser::parse(Lexer::lex("string)").unwrap()),
-      Err(Error::UnexpectedToken)
-    );
-  }
-
-  #[test]
-  fn unexpected_trailing_token() {
-    assert_matches!(
-      Parser::parse(Lexer::lex("string]").unwrap()),
       Err(Error::UnexpectedToken)
     );
   }

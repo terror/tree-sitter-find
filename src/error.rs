@@ -4,15 +4,6 @@ use super::*;
 #[snafu(visibility(pub))]
 /// An error encountered while parsing a query.
 pub enum Error {
-  /// An index expression does not contain a numeric index.
-  #[snafu(display("invalid index in query"))]
-  InvalidIndex,
-  /// A numeric index cannot be represented as a [`usize`].
-  #[snafu(display("failed to parse number: {}", source))]
-  ParseNumber {
-    /// The integer parsing error.
-    source: std::num::ParseIntError,
-  },
   /// The query ended before an expression was complete.
   #[snafu(display("unexpected end of input"))]
   UnexpectedEnd,

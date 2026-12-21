@@ -15,7 +15,7 @@ fn tree(input: &str) -> Tree {
 
 #[test]
 fn compiled_query_can_be_reused() {
-  let query: Query = "function_item[0]".parse().unwrap();
+  let query: Query = "function_item".parse().unwrap();
 
   for input in ["fn first() {}", "fn second() {}"] {
     let tree = tree(input);
@@ -33,12 +33,12 @@ fn node_extension_accepts_query_source() {
 
   let nodes = tree
     .root_node()
-    .find("(source_file > function_item)[1]")
+    .find("source_file > function_item")
     .unwrap();
 
-  assert_eq!(nodes.len(), 1);
+  assert_eq!(nodes.len(), 2);
   assert_eq!(
-    nodes[0].utf8_text(input.as_bytes()).unwrap(),
+    nodes[1].utf8_text(input.as_bytes()).unwrap(),
     "fn second() {}"
   );
 }
